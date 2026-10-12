@@ -34,3 +34,5 @@ plugin-api-v4 = []
 plugin-api-v5 = []
 # Use the V6 plugin API, which is defined starting in version 10.2.0
 plugin-api-v6 = []
+# Use the V7 plugin API, which is defined starting in version 11.1.0
+plugin-api-v7 = []
