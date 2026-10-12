@@ -85,6 +85,8 @@ jobs:
             commit: f8b2f64e2336a28bf0d50b6ef8a7d8c013e9bcf3
           - version: 6
             commit: 98b060da3a4f92b2a994ead5b16a87e783baf77c
+          - version: 7
+            commit: 84f07211cc5b4fc6a371559bf8a5de4fb068e648
 
     env:
       QEMU_COMMIT_HASH: ${{ matrix.commit }}
@@ -117,7 +119,7 @@ jobs:
           Components: main universe restricted multiverse
           Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
           EOF
-      
+
       - name: Create APT Script
         run: |
           cat <<EOF > install-apt-packages.sh
@@ -128,7 +130,7 @@ jobs:
           EOF
           chmod +x install-apt-packages.sh
 
-      - name: Cache apt packages  
+      - name: Cache apt packages
         uses: actions/cache@v4
         with:
           path: /var/cache/apt/archives
@@ -205,6 +207,8 @@ jobs:
           #   commit: 595cd9ce2ec9330882c991a647d5bc2a5640f380
           - version: 5
             commit: f8b2f64e2336a28bf0d50b6ef8a7d8c013e9bcf3
+          - version: 7
+            commit: 84f07211cc5b4fc6a371559bf8a5de4fb068e648
 
     env:
       QEMU_COMMIT_HASH: ${{ matrix.commit }}
@@ -263,7 +267,7 @@ jobs:
 
       - name: Build And Test Tiny System
         run: |
-          cargo build -r --manifest-path=plugins/tiny-system/Cargo.toml
+          cargo build -r --manifest-path=plugins/tiny-system/Cargo.toml --features=plugin-api-v${{ matrix.version }} --no-default-features
           timeout --preserve-status 180 qemu-upstream/build/qemu-system-x86_64-unsigned -machine type=q35 -m 2G -nographic -drive if=virtio,format=qcow2,file=Fedora-Cloud-Base-Generic-42-1.1.x86_64.qcow2 -drive if=virtio,format=raw,file=.github/rsrc/seed.img -plugin target/release/libtiny_system.dylib 2> err.txt > out.txt || exit 0
           tail -n 100 out.txt
           tail -n 100 err.txt
@@ -275,7 +279,7 @@ jobs:
     runs-on: windows-latest
 
     env:
-      QEMU_VERSION: "11.0.0-1"
+      QEMU_VERSION: "11.1.0-1"
       LIBNFS_VERSION: "5.0.3-1"
       RUSTUP_URL: "https://win.rustup.rs/x86_64"
       FEDORA_CLOUDIMG_URL: "https://download.fedoraproject.org/pub/fedora/linux/releases/42/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-42-1.1.x86_64.qcow2"
@@ -285,7 +289,7 @@ jobs:
         run: |
           echo "QEMU_VERSION=$QEMU_VERSION" >> $GITHUB_ENV
 
-      # Cache MSYS2 
+      # Cache MSYS2
       - name: Cache MSYS2 packages
         id: msys2-cache
         uses: actions/cache@v3
