@@ -24,7 +24,7 @@ tracing-subscriber = "0.3.20"
 tracer-events = { path = "../tracer-events" }
 
 [features]
-default = ["plugin-api-v6"]
+default = ["plugin-api-v7"]
 plugin-api-v0 = []
 plugin-api-v1 = []
 plugin-api-v2 = []
@@ -32,3 +32,4 @@ plugin-api-v3 = []
 plugin-api-v4 = []
 plugin-api-v5 = []
 plugin-api-v6 = []
+plugin-api-v7 = []

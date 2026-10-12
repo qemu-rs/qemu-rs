@@ -19,7 +19,7 @@ anyhow = "1.0.99"
 non_snake_case = "allow"
 
 [features]
-default = ["plugin-api-v6"]
+default = ["plugin-api-v7"]
 # Use the V0 plugin API, which is defined starting in version 4.2.0
 plugin-api-v0 = []
 # Use the V1 plugin API, which is defined starting in version 6.0.0
