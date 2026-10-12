@@ -35,13 +35,15 @@ cat <<EOF >> myplugin/Cargo.toml
 crate-type = ["cdylib"]
 
 [features]
-default = ["plugin-api-v5"]
+default = ["plugin-api-v7"]
 plugin-api-v0 = ["qemu-plugin/plugin-api-v0"]
 plugin-api-v1 = ["qemu-plugin/plugin-api-v1"]
 plugin-api-v2 = ["qemu-plugin/plugin-api-v2"]
 plugin-api-v3 = ["qemu-plugin/plugin-api-v3"]
 plugin-api-v4 = ["qemu-plugin/plugin-api-v4"]
 plugin-api-v5 = ["qemu-plugin/plugin-api-v5"]
+plugin-api-v6 = ["qemu-plugin/plugin-api-v6"]
+plugin-api-v7 = ["qemu-plugin/plugin-api-v7"]
 EOF
 ```
 3. Add dependencies: `cargo -C myplugin add qemu-plugin anyhow`
@@ -100,3 +102,9 @@ The following QEMU versions introduce the corresponding plugin API versions.
 | 9.2.0        | 4                  |
 | 10.1.0       | 5                  |
 | 11.0         | 6 (Incompatible with V5)|
+| 11.1.0       | 7 (Incompatible with V6)|
+
+Plugin API V7 adds a `userdata` pointer to all plugin callbacks, and removes the plugin ID
+argument from them. The `qemu-plugin` crate hides this change: `HasCallbacks` methods still
+receive the plugin ID, and the raw callback registration functions pass the plugin ID as
+`userdata`, which can be recovered with `qemu_plugin::plugin_id_from_userdata`.
