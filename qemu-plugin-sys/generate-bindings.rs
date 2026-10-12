@@ -4,11 +4,11 @@
 edition = "2024"
 [dependencies]
 anyhow = "*"
-bindgen = "*"
+bindgen = "0.72"
 cargo_metadata = "*"
 reqwest = { version = "*", features = ["blocking"] }
-syn = "*"
-zip = "*"
+syn = { version = "2", features = ["full"] }
+zip = "8"
 [lints.rust]
 non_snake_case = "allow"
 ---
