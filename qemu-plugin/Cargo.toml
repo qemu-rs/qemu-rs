@@ -45,6 +45,8 @@ plugin-api-v4 = ["qemu-plugin-sys/plugin-api-v4"]
 plugin-api-v5 = ["qemu-plugin-sys/plugin-api-v5"]
 # Use the V6 plugin API, which is defined starting in version 11.0
 plugin-api-v6 = ["qemu-plugin-sys/plugin-api-v6"]
+# Use the V7 plugin API, which is defined starting in version 11.1.0
+plugin-api-v7 = ["qemu-plugin-sys/plugin-api-v7"]
 
 # Enable the `num-traits` dependency, which enables endian-aware register read
 # operations
