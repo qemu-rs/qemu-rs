@@ -1,7 +1,11 @@
 //! Traits and helpers enabling idiomatic QEMU plugin implementation
 
+#[cfg(feature = "plugin-api-v7")]
+use std::ffi::c_void;
 use std::sync::{Mutex, OnceLock};
 
+#[cfg(feature = "plugin-api-v7")]
+use crate::plugin_id_from_userdata;
 use crate::{
     Args, Error, Info, PluginId, Result, TranslationBlock, VCPUIndex,
     qemu_plugin_register_atexit_cb, qemu_plugin_register_flush_cb,
@@ -14,7 +18,19 @@ use crate::{
 /// Handler for callbacks registered via the `qemu_plugin_register_vcpu_init_cb`
 /// function. These callbacks are called when a vCPU is initialized in QEMU (in softmmu
 /// mode only) and notify us which vCPU index is newly initialized.
+#[cfg(not(feature = "plugin-api-v7"))]
 extern "C" fn handle_qemu_plugin_register_vcpu_init_cb(id: PluginId, vcpu_id: VCPUIndex) {
+    on_vcpu_init(id, vcpu_id);
+}
+
+/// V7 variant of the `qemu_plugin_register_vcpu_init_cb` handler, where the plugin ID
+/// is passed as userdata.
+#[cfg(feature = "plugin-api-v7")]
+extern "C" fn handle_qemu_plugin_register_vcpu_init_cb(vcpu_id: VCPUIndex, userdata: *mut c_void) {
+    on_vcpu_init(plugin_id_from_userdata(userdata), vcpu_id);
+}
+
+fn on_vcpu_init(id: PluginId, vcpu_id: VCPUIndex) {
     let Some(plugin) = PLUGIN.get() else {
         panic!("Plugin not set");
     };
@@ -31,7 +47,19 @@ extern "C" fn handle_qemu_plugin_register_vcpu_init_cb(id: PluginId, vcpu_id: VC
 /// Handler for callbacks registered via the `qemu_plugin_register_vcpu_exit_cb`
 /// function. These callbacks are called when a vCPU exits in QEMU (in softmmu mode
 /// only) and notify us which vCPU index is exiting.
+#[cfg(not(feature = "plugin-api-v7"))]
 extern "C" fn handle_qemu_plugin_register_vcpu_exit_cb(id: PluginId, vcpu_id: VCPUIndex) {
+    on_vcpu_exit(id, vcpu_id);
+}
+
+/// V7 variant of the `qemu_plugin_register_vcpu_exit_cb` handler, where the plugin ID
+/// is passed as userdata.
+#[cfg(feature = "plugin-api-v7")]
+extern "C" fn handle_qemu_plugin_register_vcpu_exit_cb(vcpu_id: VCPUIndex, userdata: *mut c_void) {
+    on_vcpu_exit(plugin_id_from_userdata(userdata), vcpu_id);
+}
+
+fn on_vcpu_exit(id: PluginId, vcpu_id: VCPUIndex) {
     let Some(plugin) = PLUGIN.get() else {
         panic!("Plugin not set");
     };
@@ -48,7 +76,19 @@ extern "C" fn handle_qemu_plugin_register_vcpu_exit_cb(id: PluginId, vcpu_id: VC
 /// Handler for callbacks registered via the `qemu_plugin_register_vcpu_idle_cb`
 /// function. These callbacks are called when a vCPU goes idle in QEMU (in softmmu mode
 /// only) and notify us which vCPU index is going idle.
+#[cfg(not(feature = "plugin-api-v7"))]
 extern "C" fn handle_qemu_plugin_register_vcpu_idle_cb(id: PluginId, vcpu_id: VCPUIndex) {
+    on_vcpu_idle(id, vcpu_id);
+}
+
+/// V7 variant of the `qemu_plugin_register_vcpu_idle_cb` handler, where the plugin ID
+/// is passed as userdata.
+#[cfg(feature = "plugin-api-v7")]
+extern "C" fn handle_qemu_plugin_register_vcpu_idle_cb(vcpu_id: VCPUIndex, userdata: *mut c_void) {
+    on_vcpu_idle(plugin_id_from_userdata(userdata), vcpu_id);
+}
+
+fn on_vcpu_idle(id: PluginId, vcpu_id: VCPUIndex) {
     let Some(plugin) = PLUGIN.get() else {
         panic!("Plugin not set");
     };
@@ -65,7 +105,22 @@ extern "C" fn handle_qemu_plugin_register_vcpu_idle_cb(id: PluginId, vcpu_id: VC
 /// Handler for callbacks registered via the `qemu_plugin_register_vcpu_resume_cb`
 /// function. These callbacks are called when a vCPU resumes in QEMU (in softmmu mode
 /// only) and notify us which vCPU index is resuming.
+#[cfg(not(feature = "plugin-api-v7"))]
 extern "C" fn handle_qemu_plugin_register_vcpu_resume_cb(id: PluginId, vcpu_id: VCPUIndex) {
+    on_vcpu_resume(id, vcpu_id);
+}
+
+/// V7 variant of the `qemu_plugin_register_vcpu_resume_cb` handler, where the plugin ID
+/// is passed as userdata.
+#[cfg(feature = "plugin-api-v7")]
+extern "C" fn handle_qemu_plugin_register_vcpu_resume_cb(
+    vcpu_id: VCPUIndex,
+    userdata: *mut c_void,
+) {
+    on_vcpu_resume(plugin_id_from_userdata(userdata), vcpu_id);
+}
+
+fn on_vcpu_resume(id: PluginId, vcpu_id: VCPUIndex) {
     let Some(plugin) = PLUGIN.get() else {
         panic!("Plugin not set");
     };
@@ -82,10 +137,25 @@ extern "C" fn handle_qemu_plugin_register_vcpu_resume_cb(id: PluginId, vcpu_id: 
 /// Handler for callbacks registered via the `qemu_plugin_register_vcpu_tb_trans_cb`
 /// function. These callbacks are called when a translation block is translated in QEMU
 /// and pass an opaque pointer to the translation block.
+#[cfg(not(feature = "plugin-api-v7"))]
 extern "C" fn handle_qemu_plugin_register_vcpu_tb_trans_cb(
     id: PluginId,
     tb: *mut crate::sys::qemu_plugin_tb,
 ) {
+    on_translation_block_translate(id, tb);
+}
+
+/// V7 variant of the `qemu_plugin_register_vcpu_tb_trans_cb` handler, where the plugin
+/// ID is passed as userdata.
+#[cfg(feature = "plugin-api-v7")]
+extern "C" fn handle_qemu_plugin_register_vcpu_tb_trans_cb(
+    tb: *mut crate::sys::qemu_plugin_tb,
+    userdata: *mut c_void,
+) {
+    on_translation_block_translate(plugin_id_from_userdata(userdata), tb);
+}
+
+fn on_translation_block_translate(id: PluginId, tb: *mut crate::sys::qemu_plugin_tb) {
     let Some(plugin) = PLUGIN.get() else {
         panic!("Plugin not set");
     };
@@ -104,7 +174,19 @@ extern "C" fn handle_qemu_plugin_register_vcpu_tb_trans_cb(
 /// Handler for callbacks registered via the `qemu_plugin_register_flush_cb`
 /// function. These callbacks are called when QEMU flushes all TBs, which is
 /// roughly equivalent to a TLB flush to invalidate all cached instructions.
+#[cfg(not(feature = "plugin-api-v7"))]
 extern "C" fn handle_qemu_plugin_register_flush_cb(id: PluginId) {
+    on_flush(id);
+}
+
+/// V7 variant of the `qemu_plugin_register_flush_cb` handler, where the plugin ID is
+/// passed as userdata.
+#[cfg(feature = "plugin-api-v7")]
+extern "C" fn handle_qemu_plugin_register_flush_cb(userdata: *mut c_void) {
+    on_flush(plugin_id_from_userdata(userdata));
+}
+
+fn on_flush(id: PluginId) {
     let Some(plugin) = PLUGIN.get() else {
         panic!("Plugin not set");
     };
@@ -137,7 +219,56 @@ extern "C" fn handle_qemu_plugin_register_atexit_cb(id: PluginId, _udata: *mut s
 /// Handler for callbacks registered via the `qemu_plugin_register_vcpu_syscall_cb`
 /// function. These callbacks are called when a syscall is made in QEMU and pass the
 /// syscall number and its arguments.
+#[cfg(not(feature = "plugin-api-v7"))]
 extern "C" fn handle_qemu_plugin_register_syscall_cb(
+    id: PluginId,
+    vcpu_index: VCPUIndex,
+    num: i64,
+    a1: u64,
+    a2: u64,
+    a3: u64,
+    a4: u64,
+    a5: u64,
+    a6: u64,
+    a7: u64,
+    a8: u64,
+) {
+    on_syscall(id, vcpu_index, num, a1, a2, a3, a4, a5, a6, a7, a8);
+}
+
+/// V7 variant of the `qemu_plugin_register_vcpu_syscall_cb` handler, where the plugin
+/// ID is passed as userdata.
+#[cfg(feature = "plugin-api-v7")]
+extern "C" fn handle_qemu_plugin_register_syscall_cb(
+    vcpu_index: VCPUIndex,
+    num: i64,
+    a1: u64,
+    a2: u64,
+    a3: u64,
+    a4: u64,
+    a5: u64,
+    a6: u64,
+    a7: u64,
+    a8: u64,
+    userdata: *mut c_void,
+) {
+    on_syscall(
+        plugin_id_from_userdata(userdata),
+        vcpu_index,
+        num,
+        a1,
+        a2,
+        a3,
+        a4,
+        a5,
+        a6,
+        a7,
+        a8,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn on_syscall(
     id: PluginId,
     vcpu_index: VCPUIndex,
     num: i64,
@@ -166,12 +297,29 @@ extern "C" fn handle_qemu_plugin_register_syscall_cb(
 /// Handler for callbacks registered via the `qemu_plugin_register_vcpu_syscall_ret_cb`
 /// function. These callbacks are called when a syscall returns in QEMU and pass the
 /// syscall number and its return value.
+#[cfg(not(feature = "plugin-api-v7"))]
 extern "C" fn handle_qemu_plugin_register_syscall_ret_cb(
     id: PluginId,
     vcpu_index: VCPUIndex,
     num: i64,
     ret: i64,
 ) {
+    on_syscall_return(id, vcpu_index, num, ret);
+}
+
+/// V7 variant of the `qemu_plugin_register_vcpu_syscall_ret_cb` handler, where the
+/// plugin ID is passed as userdata.
+#[cfg(feature = "plugin-api-v7")]
+extern "C" fn handle_qemu_plugin_register_syscall_ret_cb(
+    vcpu_index: VCPUIndex,
+    num: i64,
+    ret: i64,
+    userdata: *mut c_void,
+) {
+    on_syscall_return(plugin_id_from_userdata(userdata), vcpu_index, num, ret);
+}
+
+fn on_syscall_return(id: PluginId, vcpu_index: VCPUIndex, num: i64, ret: i64) {
     let Some(plugin) = PLUGIN.get() else {
         panic!("Plugin not set");
     };

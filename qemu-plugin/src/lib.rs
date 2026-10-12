@@ -62,14 +62,18 @@
 #[cfg(windows)]
 mod win_link_hook;
 
+#[cfg(feature = "plugin-api-v7")]
+use crate::sys::qemu_plugin_vcpu_udata_cb_t as qemu_plugin_vcpu_simple_cb_t;
 use crate::sys::{
     qemu_plugin_cb_flags, qemu_plugin_id_t, qemu_plugin_insn, qemu_plugin_mem_rw,
-    qemu_plugin_meminfo_t, qemu_plugin_op, qemu_plugin_simple_cb_t, qemu_plugin_tb,
-    qemu_plugin_udata_cb_t, qemu_plugin_vcpu_simple_cb_t, qemu_plugin_vcpu_syscall_cb_t,
-    qemu_plugin_vcpu_syscall_ret_cb_t, qemu_plugin_vcpu_tb_trans_cb_t,
+    qemu_plugin_meminfo_t, qemu_plugin_op, qemu_plugin_tb, qemu_plugin_udata_cb_t,
+    qemu_plugin_vcpu_syscall_cb_t, qemu_plugin_vcpu_syscall_ret_cb_t,
+    qemu_plugin_vcpu_tb_trans_cb_t,
 };
 #[cfg(not(any(feature = "plugin-api-v0", feature = "plugin-api-v1")))]
 use crate::sys::{qemu_plugin_reg_descriptor, qemu_plugin_u64};
+#[cfg(not(feature = "plugin-api-v7"))]
+use crate::sys::{qemu_plugin_simple_cb_t, qemu_plugin_vcpu_simple_cb_t};
 #[cfg(not(any(
     feature = "plugin-api-v0",
     feature = "plugin-api-v1",
@@ -132,12 +136,33 @@ pub type PluginOp = qemu_plugin_op;
 /// A plugin ID
 pub type PluginId = qemu_plugin_id_t;
 
+/// Convert a plugin ID to the `userdata` pointer passed to V7 plugin callbacks.
+///
+/// From plugin API V7, callbacks no longer receive the plugin ID, but all receive a
+/// `userdata` pointer. The registration functions in this crate which take raw C callbacks
+/// pass the plugin ID as `userdata`, so callbacks can recover it with
+/// [`plugin_id_from_userdata`].
+#[cfg(feature = "plugin-api-v7")]
+pub fn plugin_id_to_userdata(id: PluginId) -> *mut c_void {
+    id as usize as *mut c_void
+}
+
+/// Recover the plugin ID from the `userdata` pointer of a V7 plugin callback which was
+/// registered via one of the raw callback registration functions in this crate.
+#[cfg(feature = "plugin-api-v7")]
+pub fn plugin_id_from_userdata(userdata: *mut c_void) -> PluginId {
+    userdata as usize as PluginId
+}
+
 /// A callback that can be called many times, each time a vCPU is initialized
 ///
 /// # Arguments
 ///
 /// - `id`: The plugin ID
 /// - `vcpu_index`: The index of the vCPU that was initialized
+///
+/// With plugin API V7, the arguments are `vcpu_index` followed by `userdata`, see
+/// [`plugin_id_from_userdata`].
 pub type VCPUInitCallback = qemu_plugin_vcpu_simple_cb_t;
 
 /// A callback that can be called many times, each time a vCPU exits
@@ -146,6 +171,9 @@ pub type VCPUInitCallback = qemu_plugin_vcpu_simple_cb_t;
 ///
 /// - `id`: The plugin ID
 /// - `vcpu_index`: The index of the vCPU that exited
+///
+/// With plugin API V7, the arguments are `vcpu_index` followed by `userdata`, see
+/// [`plugin_id_from_userdata`].
 pub type VCPUExitCallback = qemu_plugin_vcpu_simple_cb_t;
 
 /// A callback that can be called many times, each time a vCPU idles
@@ -154,6 +182,9 @@ pub type VCPUExitCallback = qemu_plugin_vcpu_simple_cb_t;
 ///
 /// - `id`: The plugin ID
 /// - `vcpu_index`: The index of the vCPU that idled
+///
+/// With plugin API V7, the arguments are `vcpu_index` followed by `userdata`, see
+/// [`plugin_id_from_userdata`].
 pub type VCPUIdleCallback = qemu_plugin_vcpu_simple_cb_t;
 
 /// A callback that can be called many times, each time a vCPU is resumed
@@ -162,6 +193,9 @@ pub type VCPUIdleCallback = qemu_plugin_vcpu_simple_cb_t;
 ///
 /// - `id`: The plugin ID
 /// - `vcpu_index`: The index of the vCPU that resumed
+///
+/// With plugin API V7, the arguments are `vcpu_index` followed by `userdata`, see
+/// [`plugin_id_from_userdata`].
 pub type VCPUResumeCallback = qemu_plugin_vcpu_simple_cb_t;
 
 /// A callback that can be called many times, each time a translation occurs.  The
@@ -174,6 +208,9 @@ pub type VCPUResumeCallback = qemu_plugin_vcpu_simple_cb_t;
 ///
 /// - `id`: The plugin ID
 /// - `tb`: The translated block
+///
+/// With plugin API V7, the arguments are `tb` followed by `userdata`, see
+/// [`plugin_id_from_userdata`].
 pub type VCPUTranslationBlockTranslationCallback = qemu_plugin_vcpu_tb_trans_cb_t;
 
 /// A callback called on flush.
@@ -181,7 +218,16 @@ pub type VCPUTranslationBlockTranslationCallback = qemu_plugin_vcpu_tb_trans_cb_
 /// # Arguments
 ///
 /// - `id`: The plugin ID
+#[cfg(not(feature = "plugin-api-v7"))]
 pub type FlushCallback = qemu_plugin_simple_cb_t;
+
+/// A callback called on flush.
+///
+/// # Arguments
+///
+/// - `userdata`: The plugin ID, see [`plugin_id_from_userdata`]
+#[cfg(feature = "plugin-api-v7")]
+pub type FlushCallback = qemu_plugin_udata_cb_t;
 
 /// A callback called on Syscall entry
 ///
@@ -198,6 +244,9 @@ pub type FlushCallback = qemu_plugin_simple_cb_t;
 /// - `a6`: The sixth syscall argument
 /// - `a7`: The seventh syscall argument
 /// - `a8`: The eighth syscall argument
+///
+/// With plugin API V7, there is no `id` argument and `userdata` is passed last, see
+/// [`plugin_id_from_userdata`].
 pub type SyscallCallback = qemu_plugin_vcpu_syscall_cb_t;
 
 /// A callback called on Syscall return
@@ -208,6 +257,9 @@ pub type SyscallCallback = qemu_plugin_vcpu_syscall_cb_t;
 /// - `vcpu_index`: The index of the vCPU that executed the instruction
 /// - `num`: The syscall number
 /// - `ret`: The syscall return value
+///
+/// With plugin API V7, there is no `id` argument and `userdata` is passed last, see
+/// [`plugin_id_from_userdata`].
 pub type SyscallReturnCallback = qemu_plugin_vcpu_syscall_ret_cb_t;
 
 /// A callback called when execution has finished and the plugin should free its resources
@@ -215,6 +267,8 @@ pub type SyscallReturnCallback = qemu_plugin_vcpu_syscall_ret_cb_t;
 /// # Arguments
 ///
 /// - `id`: The plugin ID
+///
+/// With plugin API V7, the only argument is `userdata`.
 pub type AtExitCallback = qemu_plugin_udata_cb_t;
 
 // NOTE: Box<Box< is not strictly necessary here because the pointer is never sent via
@@ -237,7 +291,18 @@ static RESET_CALLBACK: OnceLock<
 
 /// Handle the invocation of the uninstall callback by calling the stored
 /// callback closure, if one exists.
+#[cfg(not(feature = "plugin-api-v7"))]
 extern "C" fn handle_qemu_plugin_uninstall_callback(id: qemu_plugin_id_t) {
+    call_uninstall_callback(id);
+}
+
+/// Handle the invocation of the uninstall callback, with the plugin ID passed as userdata.
+#[cfg(feature = "plugin-api-v7")]
+extern "C" fn handle_qemu_plugin_uninstall_callback(userdata: *mut c_void) {
+    call_uninstall_callback(plugin_id_from_userdata(userdata));
+}
+
+fn call_uninstall_callback(id: qemu_plugin_id_t) {
     if let Some(callback) = UNINSTALL_CALLBACK.get()
         && let Ok(mut callback) = callback.lock()
         && let Some(callback) = callback.take()
@@ -249,7 +314,18 @@ extern "C" fn handle_qemu_plugin_uninstall_callback(id: qemu_plugin_id_t) {
 
 /// Handle the invocation of the reset callback by calling the stored
 /// callback closure, if one exists.
+#[cfg(not(feature = "plugin-api-v7"))]
 extern "C" fn handle_qemu_plugin_reset_callback(id: qemu_plugin_id_t) {
+    call_reset_callback(id);
+}
+
+/// Handle the invocation of the reset callback, with the plugin ID passed as userdata.
+#[cfg(feature = "plugin-api-v7")]
+extern "C" fn handle_qemu_plugin_reset_callback(userdata: *mut c_void) {
+    call_reset_callback(plugin_id_from_userdata(userdata));
+}
+
+fn call_reset_callback(id: qemu_plugin_id_t) {
     if let Some(callback) = RESET_CALLBACK.get()
         && let Ok(mut callback) = callback.lock()
         && let Some(callback) = callback.take()
@@ -281,7 +357,18 @@ where
         .set(Mutex::new(Some(Box::new(Box::new(cb)))))
         .map_err(|_| Error::ConcurrentPluginUninstallCallbackSet)?;
 
-    unsafe { crate::sys::qemu_plugin_uninstall(id, Some(handle_qemu_plugin_uninstall_callback)) };
+    #[cfg(not(feature = "plugin-api-v7"))]
+    unsafe {
+        crate::sys::qemu_plugin_uninstall(id, Some(handle_qemu_plugin_uninstall_callback))
+    };
+    #[cfg(feature = "plugin-api-v7")]
+    unsafe {
+        crate::sys::qemu_plugin_uninstall(
+            id,
+            Some(handle_qemu_plugin_uninstall_callback),
+            plugin_id_to_userdata(id),
+        )
+    };
 
     Ok(())
 }
@@ -313,7 +400,18 @@ where
             .map_err(|_| Error::ConcurrentPluginResetCallbackSet)?;
     }
 
-    unsafe { crate::sys::qemu_plugin_reset(id, Some(handle_qemu_plugin_reset_callback)) };
+    #[cfg(not(feature = "plugin-api-v7"))]
+    unsafe {
+        crate::sys::qemu_plugin_reset(id, Some(handle_qemu_plugin_reset_callback))
+    };
+    #[cfg(feature = "plugin-api-v7")]
+    unsafe {
+        crate::sys::qemu_plugin_reset(
+            id,
+            Some(handle_qemu_plugin_reset_callback),
+            plugin_id_to_userdata(id),
+        )
+    };
 
     Ok(())
 }
@@ -326,7 +424,14 @@ where
 /// - `id`: The plugin ID
 /// - `cb`: The callback to be called
 pub fn qemu_plugin_register_vcpu_init_cb(id: qemu_plugin_id_t, cb: VCPUInitCallback) -> Result<()> {
-    unsafe { crate::sys::qemu_plugin_register_vcpu_init_cb(id, cb) };
+    #[cfg(not(feature = "plugin-api-v7"))]
+    unsafe {
+        crate::sys::qemu_plugin_register_vcpu_init_cb(id, cb)
+    };
+    #[cfg(feature = "plugin-api-v7")]
+    unsafe {
+        crate::sys::qemu_plugin_register_vcpu_init_cb(id, cb, plugin_id_to_userdata(id))
+    };
     Ok(())
 }
 
@@ -338,7 +443,14 @@ pub fn qemu_plugin_register_vcpu_init_cb(id: qemu_plugin_id_t, cb: VCPUInitCallb
 /// - `id`: The plugin ID
 /// - `cb`: The callback to be called
 pub fn qemu_plugin_register_vcpu_exit_cb(id: qemu_plugin_id_t, cb: VCPUExitCallback) -> Result<()> {
-    unsafe { crate::sys::qemu_plugin_register_vcpu_exit_cb(id, cb) };
+    #[cfg(not(feature = "plugin-api-v7"))]
+    unsafe {
+        crate::sys::qemu_plugin_register_vcpu_exit_cb(id, cb)
+    };
+    #[cfg(feature = "plugin-api-v7")]
+    unsafe {
+        crate::sys::qemu_plugin_register_vcpu_exit_cb(id, cb, plugin_id_to_userdata(id))
+    };
     Ok(())
 }
 
@@ -350,7 +462,14 @@ pub fn qemu_plugin_register_vcpu_exit_cb(id: qemu_plugin_id_t, cb: VCPUExitCallb
 /// - `id`: The plugin ID
 /// - `cb`: The callback to be called
 pub fn qemu_plugin_register_vcpu_idle_cb(id: qemu_plugin_id_t, cb: VCPUIdleCallback) -> Result<()> {
-    unsafe { crate::sys::qemu_plugin_register_vcpu_idle_cb(id, cb) };
+    #[cfg(not(feature = "plugin-api-v7"))]
+    unsafe {
+        crate::sys::qemu_plugin_register_vcpu_idle_cb(id, cb)
+    };
+    #[cfg(feature = "plugin-api-v7")]
+    unsafe {
+        crate::sys::qemu_plugin_register_vcpu_idle_cb(id, cb, plugin_id_to_userdata(id))
+    };
     Ok(())
 }
 
@@ -365,7 +484,14 @@ pub fn qemu_plugin_register_vcpu_resume_cb(
     id: qemu_plugin_id_t,
     cb: VCPUResumeCallback,
 ) -> Result<()> {
-    unsafe { crate::sys::qemu_plugin_register_vcpu_resume_cb(id, cb) };
+    #[cfg(not(feature = "plugin-api-v7"))]
+    unsafe {
+        crate::sys::qemu_plugin_register_vcpu_resume_cb(id, cb)
+    };
+    #[cfg(feature = "plugin-api-v7")]
+    unsafe {
+        crate::sys::qemu_plugin_register_vcpu_resume_cb(id, cb, plugin_id_to_userdata(id))
+    };
     Ok(())
 }
 
@@ -382,7 +508,14 @@ pub fn qemu_plugin_register_vcpu_tb_trans_cb(
     id: qemu_plugin_id_t,
     cb: VCPUTranslationBlockTranslationCallback,
 ) -> Result<()> {
-    unsafe { crate::sys::qemu_plugin_register_vcpu_tb_trans_cb(id, cb) };
+    #[cfg(not(feature = "plugin-api-v7"))]
+    unsafe {
+        crate::sys::qemu_plugin_register_vcpu_tb_trans_cb(id, cb)
+    };
+    #[cfg(feature = "plugin-api-v7")]
+    unsafe {
+        crate::sys::qemu_plugin_register_vcpu_tb_trans_cb(id, cb, plugin_id_to_userdata(id))
+    };
     Ok(())
 }
 
@@ -698,11 +831,26 @@ pub fn qemu_plugin_register_vcpu_mem_inline_per_vcpu(
     }
 }
 
+#[cfg(not(feature = "plugin-api-v7"))]
 extern "C" fn handle_qemu_plugin_register_atexit_cb<F>(id: qemu_plugin_id_t, userdata: *mut c_void)
 where
     F: FnOnce(qemu_plugin_id_t) + Send + Sync + 'static,
 {
     let cb: Box<Box<F>> = unsafe { Box::from_raw(userdata as *mut _) };
+    cb(id);
+    // NOTE: This memory is not leaked because this is the last callback to be called
+    // and it can only be called once, so we allow it to drop
+}
+
+/// V7 variant of the atexit handler. The callback no longer receives the plugin ID, so
+/// it is stored alongside the closure in userdata.
+#[cfg(feature = "plugin-api-v7")]
+extern "C" fn handle_qemu_plugin_register_atexit_cb<F>(userdata: *mut c_void)
+where
+    F: FnOnce(qemu_plugin_id_t) + Send + Sync + 'static,
+{
+    let cb: Box<(qemu_plugin_id_t, F)> = unsafe { Box::from_raw(userdata as *mut _) };
+    let (id, cb) = *cb;
     cb(id);
     // NOTE: This memory is not leaked because this is the last callback to be called
     // and it can only be called once, so we allow it to drop
@@ -719,8 +867,10 @@ pub fn qemu_plugin_register_atexit_cb<F>(id: qemu_plugin_id_t, cb: F) -> Result<
 where
     F: FnOnce(qemu_plugin_id_t) + Send + Sync + 'static,
 {
-    let callback = Box::new(cb);
-    let callback_box = Box::new(callback);
+    #[cfg(not(feature = "plugin-api-v7"))]
+    let callback_box = Box::new(Box::new(cb));
+    #[cfg(feature = "plugin-api-v7")]
+    let callback_box = Box::new((id, cb));
     unsafe {
         crate::sys::qemu_plugin_register_atexit_cb(
             id,
@@ -739,7 +889,14 @@ where
 /// - `id`: The plugin ID
 /// - `cb`: The callback to be called
 pub fn qemu_plugin_register_flush_cb(id: qemu_plugin_id_t, cb: FlushCallback) {
-    unsafe { crate::sys::qemu_plugin_register_flush_cb(id, cb) };
+    #[cfg(not(feature = "plugin-api-v7"))]
+    unsafe {
+        crate::sys::qemu_plugin_register_flush_cb(id, cb)
+    };
+    #[cfg(feature = "plugin-api-v7")]
+    unsafe {
+        crate::sys::qemu_plugin_register_flush_cb(id, cb, plugin_id_to_userdata(id))
+    };
 }
 
 /// Register a callback to run on Syscall
@@ -749,7 +906,14 @@ pub fn qemu_plugin_register_flush_cb(id: qemu_plugin_id_t, cb: FlushCallback) {
 /// - `id`: The plugin ID
 /// - `cb`: The callback to be called
 pub fn qemu_plugin_register_vcpu_syscall_cb(id: qemu_plugin_id_t, cb: SyscallCallback) {
-    unsafe { crate::sys::qemu_plugin_register_vcpu_syscall_cb(id, cb) };
+    #[cfg(not(feature = "plugin-api-v7"))]
+    unsafe {
+        crate::sys::qemu_plugin_register_vcpu_syscall_cb(id, cb)
+    };
+    #[cfg(feature = "plugin-api-v7")]
+    unsafe {
+        crate::sys::qemu_plugin_register_vcpu_syscall_cb(id, cb, plugin_id_to_userdata(id))
+    };
 }
 
 /// Register a callback to run on Syscall return
@@ -759,7 +923,14 @@ pub fn qemu_plugin_register_vcpu_syscall_cb(id: qemu_plugin_id_t, cb: SyscallCal
 /// - `id`: The plugin ID
 /// - `cb`: The callback to be called
 pub fn qemu_plugin_register_vcpu_syscall_ret_cb(id: qemu_plugin_id_t, cb: SyscallReturnCallback) {
-    unsafe { crate::sys::qemu_plugin_register_vcpu_syscall_ret_cb(id, cb) };
+    #[cfg(not(feature = "plugin-api-v7"))]
+    unsafe {
+        crate::sys::qemu_plugin_register_vcpu_syscall_ret_cb(id, cb)
+    };
+    #[cfg(feature = "plugin-api-v7")]
+    unsafe {
+        crate::sys::qemu_plugin_register_vcpu_syscall_ret_cb(id, cb, plugin_id_to_userdata(id))
+    };
 }
 
 /// Output a string via the QEMU logging mechanism
