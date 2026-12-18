@@ -4,11 +4,11 @@
 edition = "2024"
 [dependencies]
 anyhow = "*"
-bindgen = "*"
+bindgen = "0.72"
 cargo_metadata = "*"
 reqwest = { version = "*", features = ["blocking"] }
-syn = "*"
-zip = "*"
+syn = { version = "2", features = ["full"] }
+zip = "8"
 [lints.rust]
 non_snake_case = "allow"
 ---
@@ -47,12 +47,12 @@ const QEMU_VERSIONS: &[&str] = &[
     // https://github.com/qemu/qemu/commit/c22ea55b3be01b1798bc6b9cf1311d9a5e58c68b
     // "c22ea55b3be01b1798bc6b9cf1311d9a5e58c68b",
     //
-    // Plugins .h moved in this commit, but not yet a new V7 released with that change.
-    // Uncomment to test future/V7 generation, from header file in new location.
-    // https://github.com/qemu/qemu/commit/cab15547f1fe300fec91966eec05932212d6d6e1
-    //
     // Plugin V6 first official release: v11
     "98b060da3a4f92b2a994ead5b16a87e783baf77c",
+    // Plugin V7 is from 11.1.0, adds userdata to all plugin callbacks.
+    // Plugin header is in the new include/plugins/ location.
+    // https://github.com/qemu/qemu/commit/84f07211cc5b4fc6a371559bf8a5de4fb068e648
+    "84f07211cc5b4fc6a371559bf8a5de4fb068e648",
 ];
 
 fn qemu_git_url(hash: &str) -> String {

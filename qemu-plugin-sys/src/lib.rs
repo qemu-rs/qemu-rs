@@ -26,3 +26,6 @@ include!("bindings_v5.rs");
 
 #[cfg(feature = "plugin-api-v6")]
 include!("bindings_v6.rs");
+
+#[cfg(feature = "plugin-api-v7")]
+include!("bindings_v7.rs");
